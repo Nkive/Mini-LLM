@@ -4,17 +4,20 @@ import torch
 from model import MiniLLM
 
 
-def generate_response(model, enc, prompt, max_tokens, temperature, top_k, top_p, device):
+def stream_response(model, enc, prompt, max_tokens, temperature, top_k, top_p, device):
     encoded = enc.encode(prompt) or [enc.eot_token]
     context = torch.tensor([encoded], dtype=torch.long, device=device)
-    output_ids = model.generate(
+
+    print(prompt, end="", flush=True)
+    for token_id in model.generate_stream(
         context,
         max_new_tokens=max_tokens,
         temperature=temperature,
         top_k=top_k if top_k > 0 else None,
         top_p=top_p,
-    )[0].tolist()
-    return enc.decode(output_ids)
+    ):
+        print(enc.decode([token_id]), end="", flush=True)
+    print()
 
 
 def main():
@@ -69,16 +72,16 @@ def main():
             formatted_prompt = (
                 f"TONY STARK:\n{user_prompt}\n\nJ.A.R.V.I.S.:\n" if args.jarvis else user_prompt
             )
-            result = generate_response(
+            print()
+            stream_response(
                 model, enc, formatted_prompt, args.tokens, args.temperature, args.top_k, args.top_p, device
             )
-            print(f"\n{result}\n" + "-" * 40)
+            print("-" * 40)
     else:
-        result = generate_response(
+        print("\n--- Generated Text ---")
+        stream_response(
             model, enc, args.prompt, args.tokens, args.temperature, args.top_k, args.top_p, device
         )
-        print("\n--- Generated Text ---")
-        print(result)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,8 @@
+import matplotlib.pyplot as plt
 import tiktoken
 import torch
 from model import MiniLLM
+
 
 # Hyperparameters
 batch_size = 32
@@ -73,17 +75,27 @@ model = MiniLLM(
     block_size=block_size,
 ).to(device)
 optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
+scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max_iters, eta_min=learning_rate * 0.1)
+history = {"steps": [], "train_loss": [], "val_loss": []}
 
 for step in range(max_iters):
     if step % eval_interval == 0 or step == max_iters - 1:
         losses = estimate_loss(model)
-        print(f"Step {step}: train loss {losses['train']:.4f}, val loss {losses['val']:.4f}")
+        history["steps"].append(step)
+        history["train_loss"].append(losses["train"])
+        history["val_loss"].append(losses["val"])
+        print(
+            f"Step {step}: train loss {losses['train']:.4f}, val loss {losses['val']:.4f} "
+            f"(lr={scheduler.get_last_lr()[0]:.2e})"
+        )
 
     xb, yb = get_batch("train")
     _, loss = model(xb, yb)
     optimizer.zero_grad(set_to_none=True)
     loss.backward()
+    torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
     optimizer.step()
+    scheduler.step()
 
 checkpoint = {
     "model_state_dict": model.state_dict(),
@@ -96,6 +108,18 @@ checkpoint = {
 }
 torch.save(checkpoint, "checkpoint.pt")
 print("Saved checkpoint to checkpoint.pt")
+
+plt.figure(figsize=(8, 4.5))
+plt.plot(history["steps"], history["train_loss"], label="Train Loss", marker="o")
+plt.plot(history["steps"], history["val_loss"], label="Validation Loss", marker="s")
+plt.xlabel("Iteration")
+plt.ylabel("Cross-Entropy Loss")
+plt.title("Mini-LLM Training & Validation Loss")
+plt.legend()
+plt.grid(True, alpha=0.3)
+plt.tight_layout()
+plt.savefig("loss_curve.png", dpi=150)
+print("Saved training plot to loss_curve.png")
 
 context = torch.tensor([[enc.eot_token]], dtype=torch.long, device=device)
 print("\n--- Generated Sample ---")

@@ -89,8 +89,8 @@ class MiniLLM(nn.Module):
         assert n_embd % num_heads == 0, "n_embd must be divisible by num_heads"
         self.block_size = block_size
 
-        self.token_embedding_table = nn.Embedding(vocab_size, n_embd)
-        self.position_embedding_table = nn.Embedding(block_size, n_embd)
+        self.token_embedding = nn.Embedding(vocab_size, n_embd)
+        self.position_embedding = nn.Embedding(block_size, n_embd)
         self.blocks = nn.Sequential(
             *[Block(n_embd, num_heads, block_size, dropout) for _ in range(n_layer)]
         )
@@ -99,8 +99,8 @@ class MiniLLM(nn.Module):
 
     def forward(self, idx, targets=None):
         B, T = idx.shape
-        tok_emb = self.token_embedding_table(idx)  # (B, T, n_embd)
-        pos_emb = self.position_embedding_table(torch.arange(T, device=idx.device))  # (T, n_embd)
+        tok_emb = self.token_embedding(idx)  # (B, T, n_embd)
+        pos_emb = self.position_embedding(torch.arange(T, device=idx.device))  # (T, n_embd)
         x = tok_emb + pos_emb  # (B, T, n_embd)
         x = self.blocks(x)
         x = self.ln_f(x)

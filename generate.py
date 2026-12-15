@@ -9,6 +9,7 @@ def stream_response(model, enc, prompt, max_tokens, temperature, top_k, top_p, d
     context = torch.tensor([encoded], dtype=torch.long, device=device)
 
     print(prompt, end="", flush=True)
+    last_text = ""
     for token_id in model.generate_stream(
         context,
         max_new_tokens=max_tokens,
@@ -16,8 +17,12 @@ def stream_response(model, enc, prompt, max_tokens, temperature, top_k, top_p, d
         top_k=top_k if top_k > 0 else None,
         top_p=top_p,
     ):
-        print(enc.decode([token_id]), end="", flush=True)
-    print()
+        piece = enc.decode([token_id])
+        print(piece, end="", flush=True)
+        last_text = piece
+    if not last_text.endswith("\n"):
+        print()
+
 
 
 def main():
